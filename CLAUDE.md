@@ -17,4 +17,4 @@
   예: `docs/add-claude-md`, `feat/login-page`, `fix/date-parsing-error`
 - `<type>`은 `feat`, `fix`, `docs`, `refactor`, `chore`, `test` 중에서 고른다.
 - 무작위 이름이나 세션 자동 생성 이름은 쓰지 않는다.
-  단, 환경이나 사용자가 브랜치 이름을 따로 지정한 경우에는 그 이름을 따른다.
+  단, 사용자가 브랜치 이름을 직접 지정한 경우에만 그 이름을 따른다.
