@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__ 파일 관계도</title>
+<meta name="claude:search" content="__TITLE__ 저장소의 소스 파일 관계를 보여 주는 대화형 그래프. 선을 누르면 두 파일 사이의 함수 호출 목록이 나오고, 관계 종류를 켜고 끄거나 파일·함수를 검색할 수 있다. 어두운 바탕의 노드-링크 다이어그램으로, 코드 의존성 지도 또는 호출 그래프 탐색기에 해당한다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b0d0f;--panel:#16191c;--ink:#eef1f3;--mute:#9aa6b1;--line:#2a3036;--red:#e8251a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,"Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight","Noto Sans KR",sans-serif;line-height:1.1;margin:0}
+code{font-size:.92em;color:#ffb3ad;overflow-wrap:anywhere}
+button,input{font:inherit}
+button:focus-visible,input:focus-visible,label.chip:focus-within{outline:2px solid var(--red);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px;padding:16px max(16px,calc((100% - 1600px)/2)) 12px}
+header h1{font-size:clamp(24px,3vw,34px)}
+header p{margin:0;color:var(--mute);font-size:15px}
+header b{color:var(--ink);font-weight:600}
+.sum{margin:0;padding:0 max(16px,calc((100% - 1600px)/2)) 10px;color:var(--mute);font-size:14px;max-width:1600px}
+</style>
+<header>
+  <h1 id="ttl"></h1>
+  <p id="cnt"></p>
+</header>
+<p id="sum" class="sum"></p>
+
+<style>
+.stage{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:2px;background:var(--line);margin:0 max(0px,calc((100% - 1600px)/2));height:max(640px,calc(100vh - 80px))}
+#force{background:#111417;position:relative;overflow:hidden}
+#force svg{width:100%;height:100%;display:block;touch-action:none}
+.zoomctl{position:absolute;right:10px;bottom:10px;display:flex;gap:4px}
+.zoomctl button,.xbtn{min-height:40px;min-width:40px;padding:6px 12px;border:1px solid #333b42;border-radius:6px;background:#22272c;color:var(--ink);cursor:pointer}
+.zoomctl button:hover,.xbtn:hover{border-color:var(--red)}
+.side{background:var(--panel);padding:14px;display:flex;flex-direction:column;gap:12px;font-size:14px;overflow-y:auto}
+.side h3{font-size:14px;color:var(--mute);font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+label.chip{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;min-height:40px;border:1px solid #333b42;border-radius:6px;cursor:pointer;color:#dfe5ea}
+label.chip input{accent-color:var(--red);width:16px;height:16px;margin:0}
+.sw{width:18px;height:3px;border-radius:2px;display:inline-block}
+.xrow{display:flex;gap:6px;flex-wrap:wrap}
+#q{width:100%;min-height:42px;padding:8px 10px;border-radius:6px;border:1px solid #333b42;background:#0f1214;color:var(--ink);font-size:16px}
+#detail{color:#c9d2da;line-height:1.5}
+#detail .e{display:flex;gap:6px;align-items:baseline;padding:3px 0;border-bottom:1px solid #262c31;cursor:pointer}
+#detail .e:hover{background:#1d2226}
+#detail .k{font-size:12px;padding:0 5px;border-radius:3px;color:#0b0d0f;flex:none}
+.hint{font-size:13px;color:#8a96a1}
+#detail h4{font-size:13px;margin:12px 0 4px;color:#eef1f3;font-weight:600}
+#detail p{margin:8px 0 0}
+@media(max-width:860px){.stage{grid-template-columns:1fr;height:auto}#force{height:70vh;min-height:480px}}
+</style>
+<div class="stage">
+  <div id="force">
+    <svg id="fsvg" aria-label="파일 관계 대화형 그래프"></svg>
+    <div class="zoomctl"><button id="zin" aria-label="확대">+</button><button id="zout" aria-label="축소">−</button><button id="zfit">전체 보기</button><button id="unpin">고정 모두 풀기</button></div>
+  </div>
+  <div class="side">
+    <input id="q" list="qlist" placeholder="파일·함수 찾기" aria-label="파일이나 함수 검색" autocomplete="off">
+    <datalist id="qlist"></datalist>
+    <div>
+      <h3>관계 종류</h3>
+      <div class="chips" id="kinds" style="margin-top:6px"></div>
+    </div>
+    <div id="detail"><span class="hint">파일을 누르면 연결이 보입니다. 선을 누르면 그 선 하나만 강조되고, 그 방향의 호출 목록이 나옵니다. 노드를 끌어 놓으면 그 자리에 고정됩니다. 휠이나 두 손가락으로 확대하고, 빈 곳을 끌어 이동합니다.</span></div>
+    <div class="hint">공유 선의 호출 목록은 함수 이름을 기준으로 한 정적 분석 추정입니다. 메시지·저장소 선의 보내는 쪽과 받는 쪽은 소스를 읽어 정리했습니다.</div>
+  </div>
+</div>
+
+<style>
+.find{padding:28px max(16px,calc((100% - 1600px)/2)) 40px}
+.find h2{font-size:22px;margin-bottom:10px}
+.find ul{margin:0;padding-left:1.2em;max-width:90ch;color:#c9d2da}
+.find li{margin-bottom:8px}
+</style>
+<section class="find" id="findsec">
+  <h2>분석하며 찾은 것</h2>
+  <ul id="finds"></ul>
+  <p class="hint" id="method"></p>
+</section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script>
+{
+const D = __DATA__;
+const G = {nodes:D.nodes, edges:D.edges};
+const CTXC = Object.fromEntries(D.contexts.map(c=>[c.id,c.color]));
+const KIND = {load:"로드",shared:"공유",message:"메시지",storage:"저장소"};
+const kc = k => ({load:"#8f99a3",shared:"#4cc76d",message:"#e8251a",storage:"#b585f0"})[k];
+const esc = s => String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+const md = s => esc(s).replace(/`([^`]+)`/g,"<code>$1</code>");
+document.getElementById("ttl").textContent = D.title+" 파일 관계도";
+const cnt={};D.edges.forEach(e=>cnt[e.kind]=(cnt[e.kind]||0)+1);
+document.getElementById("cnt").innerHTML = `<b>${D.nodes.length}</b>개 파일 · 관계 <b>${D.edges.length}</b>개 (${Object.keys(KIND).filter(k=>cnt[k]).map(k=>KIND[k]+" "+cnt[k]).join(" · ")})`;
+document.getElementById("sum").innerHTML = md(D.summary||"");
+document.getElementById("finds").innerHTML = (D.findings||[]).map(x=>`<li>${md(x)}</li>`).join("");
+document.getElementById("method").innerHTML = md(D.method||"");
+if(!(D.findings||[]).length) document.getElementById("finds").innerHTML='<li>특별히 적을 문제는 찾지 못했습니다.</li>';
+const F = {funcs:D.funcs||[], calls:D.calls||[]};
+/* message / storage hops resolved to sender and handler functions */
+const VIA = D.via||[];
+const kinds = Object.keys(KIND);
+const on = new Set(kinds);
+const callC = "#f0c24a";
+const chipKinds = kinds.map(k=>[k,KIND[k],kc(k),G.edges.filter(e=>e.kind===k).length]).filter(c=>c[3]>0);
+document.getElementById("kinds").innerHTML = chipKinds.map(([k,n,c,cnt])=>`<label class="chip"><input type="checkbox" id="k-${k}" checked data-k="${k}"><span class="sw" style="background:${c}"></span>${n} ${cnt}</label>`).join("");
+const svg = d3.select("#fsvg");
+const box = document.getElementById("force");
+let W = box.clientWidth, H = box.clientHeight;
+svg.attr("viewBox",[0,0,W,H]);
+const defs = svg.append("defs");
+[...kinds,"call"].forEach(k=>defs.append("marker").attr("id","a-"+k).attr("viewBox","0 -5 10 10").attr("refX",10).attr("refY",0).attr("markerWidth",k==="call"?5:7).attr("markerHeight",k==="call"?5:7).attr("orient","auto").append("path").attr("d","M0,-4L10,0L0,4").attr("fill",k==="call"?callC:kc(k)));
+const ctxs = D.contexts.map(c=>c.id);
+const ctxX = c => (ctxs.indexOf(c)+1)/(ctxs.length+1)*W;
+const fileNodes = G.nodes.map(n=>({...n,fn:false}));
+const byId = new Map(fileNodes.map(n=>[n.id,n]));
+const funcsOf = {};
+const fnObj = new Map();
+F.funcs.forEach(f=>{const o={...f,fn:true,ctx:byId.get(f.file)?.ctx};(funcsOf[f.file] ||= []).push(o);fnObj.set(f.id,o)});
+Object.values(funcsOf).forEach(a=>a.sort((x,y)=>x.line-y.line));
+const fileOf = id => id.split("#")[0];
+const expanded = new Set();
+const r = d => d.fn ? 5 : 8 + Math.sqrt(d.lines||10)*0.9;
+
+const sim = d3.forceSimulation()
+ .force("link", d3.forceLink().id(d=>d.id))
+ .force("charge", d3.forceManyBody().strength(d=>d.fn?-140:-700))
+ .force("x", d3.forceX(d=>ctxX(d.ctx)).strength(d=>d.fn?0.02:0.22))
+ .force("y", d3.forceY(()=>H/2).strength(d=>d.fn?0.01:0.08))
+ .force("collide", d3.forceCollide(d=>d.fn?16:48));
+const gl = svg.append("g");
+const zoom = d3.zoom().scaleExtent([.2,5]).on("zoom",e=>gl.attr("transform",e.transform));
+svg.call(zoom).on("dblclick.zoom",null);
+let nodes = [], links = [];
+function fit(dur=600){
+ if(!nodes.length)return;
+ const xs=nodes.map(n=>n.x),ys=nodes.map(n=>n.y);
+ const x0=Math.min(...xs)-60,x1=Math.max(...xs)+60,y0=Math.min(...ys)-50,y1=Math.max(...ys)+60;
+ const k=Math.min(2,Math.min(W/(x1-x0),H/(y1-y0)));
+ svg.transition().duration(dur).call(zoom.transform,d3.zoomIdentity.translate(W/2,H/2).scale(k).translate(-(x0+x1)/2,-(y0+y1)/2));
+}
+function center(id){const n=nodes.find(d=>d.id===id);if(n)svg.transition().duration(500).call(zoom.translateTo,n.x,n.y)}
+document.getElementById("zin").addEventListener("click",()=>svg.transition().duration(250).call(zoom.scaleBy,1.4));
+document.getElementById("zout").addEventListener("click",()=>svg.transition().duration(250).call(zoom.scaleBy,1/1.4));
+document.getElementById("zfit").addEventListener("click",()=>fit());
+document.getElementById("unpin").addEventListener("click",()=>{nodes.forEach(n=>{n.fx=null;n.fy=null});drawPins();sim.alpha(.6).restart();refresh()});
+let fitAfter=true;
+const gLink = gl.append("g"), gHit = gl.append("g"), gLab = gl.append("g"), gNode = gl.append("g");
+let link, hit, elab, node;
+/* sel: null | {node:id} | {edge:true,s,t} */
+let sel = null;
+const lkey = d => sid(d.source)+">"+sid(d.target)+"|"+d.kind+"|"+d.label;
+
+function build(){
+ nodes = [...fileNodes];
+ expanded.forEach(f=>(funcsOf[f]||[]).forEach(o=>{
+  if(o.x==null){const p=byId.get(f);o.x=p.x+(Math.random()-.5)*60;o.y=p.y+(Math.random()-.5)*60}
+  nodes.push(o)}));
+ links = G.edges.map(e=>({...e}));
+ expanded.forEach(f=>(funcsOf[f]||[]).forEach(o=>links.push({source:f,target:o.id,kind:"contain",label:""})));
+ const seen = new Set();
+ F.calls.forEach(([a,b])=>{
+  const fa=fileOf(a), fb=fileOf(b);
+  if(!expanded.has(fa)&&!expanded.has(fb)) return;
+  const s = expanded.has(fa)?a:fa, t = expanded.has(fb)?b:fb;
+  if(s===t) return;
+  const k=s+">"+t; if(seen.has(k)) return; seen.add(k);
+  links.push({source:s,target:t,kind:"call",label:"",cross:fa!==fb});
+ });
+ const pc={};links.forEach(l=>{if(["load","contain","call"].includes(l.kind))return;const k=[sid(l.source),sid(l.target)].sort().join();l.li=(pc[k]=(pc[k]||0)+1)-1});
+ link = gLink.selectAll("path").data(links,lkey).join("path").attr("fill","none")
+  .attr("stroke",d=>d.kind==="call"?callC:d.kind==="contain"?"#5b6670":kc(d.kind))
+  .attr("stroke-width",d=>d.kind==="load"?1.2:d.kind==="call"?(d.cross?1.8:1):d.kind==="contain"?.6:2)
+  .attr("stroke-dasharray",d=>d.kind==="load"?"4 4":d.kind==="storage"?"2 3":null)
+  .attr("marker-end",d=>d.kind==="contain"?null:`url(#a-${d.kind})`);
+ hit = gHit.selectAll("path").data(links.filter(l=>l.kind!=="contain"),lkey).join(enter=>enter.append("path")
+   .attr("fill","none").attr("stroke","transparent").attr("stroke-width",14).style("cursor","pointer")
+   .on("click",(e,d)=>{e.stopPropagation();selectEdge(sid(d.source),sid(d.target),d.kind,d.label)})
+   .on("mouseenter",function(e,d){link.filter(l=>l===d).attr("stroke-width",4)})
+   .on("mouseleave",function(e,d){link.filter(l=>l===d).attr("stroke-width",l=>l.kind==="load"?1.2:l.kind==="call"?(l.cross?1.8:1):2)}));
+ elab = gLab.selectAll("text").data(links.filter(l=>!["load","contain","call"].includes(l.kind)),lkey).join("text")
+  .attr("font-size",10).attr("fill","#c9d2da").attr("text-anchor","middle").text(d=>d.label);
+ node = gNode.selectAll("g.n").data(nodes,d=>d.id).join(enter=>{
+  const g=enter.append("g").attr("class","n").style("cursor","grab");
+  g.append("circle").attr("class","body");g.append("text");
+  /* drag moves only this node (and, for an expanded file, its own functions); the simulation is paused */
+  let kids=[];
+  g.call(d3.drag()
+   .on("start",(e,d)=>{sim.stop();d.fx=d.x;d.fy=d.y;kids=!d.fn&&expanded.has(d.id)?funcsOf[d.id]:[]})
+   .on("drag",(e,d)=>{const dx=e.x-d.x,dy=e.y-d.y;d.x=d.fx=e.x;d.y=d.fy=e.y;kids.forEach(k=>{k.x+=dx;k.y+=dy;if(k.fx!=null){k.fx+=dx;k.fy+=dy}});render()})
+   .on("end",()=>{kids=[];refresh()}));
+  g.on("click",(e,d)=>{e.stopPropagation();select(d.id)});
+  return g});
+ node.select("circle.body").attr("r",r).attr("fill",d=>CTXC[d.ctx]).attr("stroke",d=>d.fn?"#0b0d0f":expanded.has(d.id)?"#ffffff":"#0b0d0f").attr("stroke-width",d=>d.fn?1:expanded.has(d.id)?3:2);
+ node.select("text").attr("y",d=>d.fn?-8:r(d)+14).attr("text-anchor","middle")
+  .attr("font-size",d=>d.fn?10:12).attr("font-weight",d=>d.fn?400:600).attr("fill",d=>d.fn?"#c9d2da":"#eef1f3")
+  .text(d=>d.fn?d.name:d.id);
+ drawPins();
+ sim.nodes(nodes);
+ sim.force("link").links(links)
+  .distance(l=>l.kind==="contain"?60:l.kind==="call"?(l.cross?150:45):l.kind==="load"?110:140)
+  .strength(l=>l.kind==="contain"?.6:l.kind==="call"?(l.cross?.05:.25):l.kind==="load"?.15:.4);
+ sim.alpha(.8).restart();
+ paint();
+}
+function drawPins(){}
+function refresh(){if(!sel)return;sel.edge?selectEdge(sel.s,sel.t,sel.kind,sel.label):select(sel.node)}
+const legendG = svg.append("g").attr("transform","translate(12,14)");
+ctxs.forEach((c,i)=>{const g=legendG.append("g").attr("transform",`translate(0,${i*18})`);g.append("circle").attr("r",5).attr("cx",5).attr("fill",CTXC[c]);g.append("text").attr("x",14).attr("y",4).attr("font-size",11).attr("fill","#9aa6b1").text(c)});
+const sid = d => d.id||d;
+const visible = l => l.kind==="contain" || on.has(l.kind);
+function paint(){
+ let hiL, hiN;
+ if(!sel){hiL=()=>true;hiN=()=>true}
+ else if(sel.edge){
+  hiL=l=>sid(l.source)===sel.s&&sid(l.target)===sel.t&&l.kind===sel.kind&&l.label===sel.label; hiN=d=>d.id===sel.s||d.id===sel.t;
+ } else {
+  const id=sel.node, touch=l=>sid(l.source)===id||sid(l.target)===id;
+  const nb=new Set([id]);links.forEach(l=>{if(!visible(l))return;if(sid(l.source)===id)nb.add(sid(l.target));if(sid(l.target)===id)nb.add(sid(l.source))});
+  hiL=touch; hiN=d=>nb.has(d.id)||(d.fn&&fileOf(d.id)===id);
+ }
+ link.attr("display",d=>visible(d)?null:"none").attr("opacity",d=>!sel?(d.kind==="call"&&!d.cross?.55:.85):hiL(d)?1:.06);
+ hit.attr("display",d=>visible(d)?null:"none");
+ elab.attr("display",d=>on.has(d.kind)&&sel&&hiL(d)?null:"none");
+ node.attr("opacity",d=>hiN(d)?1:.15);
+ node.select("text").attr("display",d=>!d.fn||(sel?hiN(d):expanded.size<=2)?null:"none");
+}
+function edgePath(d){const dx=d.target.x-d.source.x,dy=d.target.y-d.source.y,dist=Math.hypot(dx,dy)||1;const rt=r(d.target)+3;const tx=d.target.x-dx/dist*rt,ty=d.target.y-dy/dist*rt;if(d.kind==="contain")return `M${d.source.x},${d.source.y}L${tx},${ty}`;const dr=dist*(d.kind==="call"?3:1.6);return `M${d.source.x},${d.source.y}A${dr},${dr} 0 0,1 ${tx},${ty}`}
+sim.on("end",()=>{if(fitAfter){fitAfter=false;fit()}});
+function render(){
+ link.attr("d",edgePath);
+ hit.attr("d",edgePath);
+ elab.attr("x",d=>(d.source.x+d.target.x)/2).attr("y",d=>(d.source.y+d.target.y)/2-4+(d.li||0)*12);
+ node.attr("transform",d=>`translate(${d.x},${d.y})`);
+}
+sim.on("tick",render);
+const det = document.getElementById("detail");
+const fname = o => o.name.startsWith("(") ? o.name : o.name+"()";
+const short = id => { const o=fnObj.get(id); return o ? fname(o) : id; };
+const nameOf = id => { const o=fnObj.get(id); return o ? `${o.file.replace(".js","")} · ${fname(o)}` : id; };
+const pinBtn = id => { const n=nodes.find(x=>x.id===id); return n&&n.fx!=null?`<button class="xbtn" data-unpin="${esc(id)}">자리 고정 풀기</button>`:""; };
+function select(id){
+ sel={node:id};paint();
+ const d = byId.get(id) || fnObj.get(id);
+ if(d.fn){
+  const out=F.calls.filter(c=>c[0]===id).map(c=>c[1]), inn=F.calls.filter(c=>c[1]===id).map(c=>c[0]);
+  const vo=VIA.filter(v=>v[2]===id), vi=VIA.filter(v=>v[3]===id);
+  const li=(x,o)=>`<div class="e" data-go="${esc(x)}"><span class="k" style="background:${callC}">${o?"호출":"불림"}</span><span>${o?"→ ":"← "}${esc(nameOf(x))}</span></div>`;
+  const lv=(v,o)=>`<div class="e" data-go="${esc(o?v[3]:v[2])}"><span class="k" style="background:${kc(v[0])}">${KIND[v[0]]}</span><span>${o?"→ ":"← "}${esc(nameOf(o?v[3]:v[2]))} <span class="hint">${esc(v[1])}</span></span></div>`;
+  const body=out.map(x=>li(x,1)).join("")+vo.map(v=>lv(v,1)).join("")+inn.map(x=>li(x,0)).join("")+vi.map(v=>lv(v,0)).join("");
+  det.innerHTML=`<b style="color:#fff">${esc(fname(d))}</b><div class="hint">${esc(d.file)} ${d.line?d.line+"번째 줄":""}</div>${pinBtn(id)}<div style="margin-top:6px">${body||'<span class="hint">호출 관계 없음</span>'}</div>`;
+  return;
+ }
+ const out=links.filter(l=>sid(l.source)===id&&l.kind!=="contain"&&l.kind!=="call"),inn=links.filter(l=>sid(l.target)===id&&l.kind!=="contain"&&l.kind!=="call");
+ const row=(l,o)=>`<div class="e" data-edge="${esc(sid(l.source))}|${esc(sid(l.target))}|${l.kind}|${esc(l.label)}"><span class="k" style="background:${kc(l.kind)}">${KIND[l.kind]}</span><span>${o?"→ "+esc(sid(l.target)):"← "+esc(sid(l.source))} <span class="hint">${esc(l.label)}</span></span></div>`;
+ const n=(funcsOf[id]||[]).length;
+ det.innerHTML=`<b style="color:#fff">${esc(id)}</b><div class="hint">${esc(d.ctx)} · ${d.lines}줄${n?" · 함수 "+n+"개":""}</div><div class="xrow">${pinBtn(id)}</div><div style="margin-top:6px">${out.map(l=>row(l,1)).join("")}${inn.map(l=>row(l,0)).join("")}</div><div class="hint" style="margin-top:6px">목록을 누르면 그 연결의 호출 목록을 봅니다.</div>`;
+}
+/* functions an endpoint stands for: a function node is itself, a file node is all its functions */
+const members = id => fnObj.has(id) ? [id] : (funcsOf[id]||[]).map(o=>o.id);
+function selectEdge(s,t,kind,label){
+ sel={edge:true,s,t,kind,label};paint();
+ const S=new Set(members(s)), T=new Set(members(t));
+ const lbl=id=>fnObj.has(id)?nameOf(id):id;
+ const badge=k=>`<span class="k" style="background:${k==="call"?callC:kc(k)}">${k==="call"?"함수 호출":KIND[k]}</span>`;
+ const callRow=([a,b])=>`<div class="e" data-go="${esc(b)}"><span class="k" style="background:${callC}">호출</span><span>${esc(short(a))} → ${esc(short(b))}</span></div>`;
+ const viaRow=v=>`<div class="e" data-go="${esc(v[3])}"><span class="k" style="background:${kc(v[0])}">${KIND[v[0]]}</span><span>${esc(short(v[2]))} → ${esc(short(v[3]))} <span class="hint">${v[4]?esc(v[4]):""}</span></span></div>`;
+ let rows="", n=0, empty="";
+ if(kind==="message"||kind==="storage"){
+  const v=VIA.filter(v=>v[0]===kind&&v[1]===label&&S.has(v[2])&&T.has(v[3]));n=v.length;rows=v.map(viaRow).join("");
+  empty="보내는 함수와 받는 함수를 찾지 못했습니다.";
+ } else if(kind==="load"){
+  empty="파일을 불러오는 관계라 함수 호출이 없습니다.";
+ } else {
+  const c=F.calls.filter(([a,b])=>S.has(a)&&T.has(b));n=c.length;rows=c.map(callRow).join("");
+  empty=kind==="shared"?"이 파일의 이름을 참조하지만 함수 단위로 이어진 호출은 찾지 못했습니다.":"찾은 호출이 없습니다.";
+ }
+ const others=links.filter(l=>l.kind!=="contain"&&visible(l)&&((sid(l.source)===s&&sid(l.target)===t)||(sid(l.source)===t&&sid(l.target)===s))&&!(sid(l.source)===s&&sid(l.target)===t&&l.kind===kind&&l.label===label));
+ const otherRow=l=>`<div class="e" data-edge="${esc(sid(l.source))}|${esc(sid(l.target))}|${l.kind}|${esc(l.label)}">${badge(l.kind)}<span>${esc(lbl(sid(l.source)))} → ${esc(lbl(sid(l.target)))} <span class="hint">${esc(l.label)}</span></span></div>`;
+ det.innerHTML=`<b style="color:#fff">${esc(lbl(s))} → ${esc(lbl(t))}</b>
+  <div style="margin-top:4px">${badge(kind)} <span class="hint">${esc(label||"")}</span></div>
+  ${n?`<h4>호출 목록 <span class="hint">${n}건</span></h4>${rows}`:`<p class="hint">${empty}</p>`}
+  ${others.length?`<h4>같은 두 노드 사이의 다른 선</h4>${others.map(otherRow).join("")}`:""}
+  <p class="hint">함수를 누르면 그 함수가 있는 파일로 이동합니다.</p>`;
+}
+const idle = det.innerHTML;
+svg.on("click",e=>{if(e.defaultPrevented)return;sel=null;paint();det.innerHTML=idle});
+det.addEventListener("click",e=>{
+ const u=e.target.closest("[data-unpin]");if(u){const n=nodes.find(x=>x.id===u.dataset.unpin);if(n){n.fx=null;n.fy=null;drawPins();sim.alpha(.4).restart();refresh()}return}
+ const ed=e.target.closest("[data-edge]");if(ed){const [a,b,k,lb]=ed.dataset.edge.split("|");selectEdge(a,b,k,lb);return}
+ const g=e.target.closest("[data-go]");if(g)goTo(g.dataset.go)});
+function goTo(id){
+ const f=fileOf(id);
+ select(f);center(f);
+}
+const ql=document.getElementById("qlist");
+const entries=[...fileNodes.map(n=>[n.id,n.id]),...F.funcs.map(f=>[`${f.name} — ${f.file}`,f.id])];
+ql.innerHTML=entries.map(([t])=>`<option value="${esc(t)}">`).join("");
+const qmap=new Map(entries);
+const q=document.getElementById("q");
+function search(){const v=q.value.trim();if(!v)return;let id=qmap.get(v);if(!id){const lv=v.toLowerCase();const h=entries.find(([t])=>t.toLowerCase().startsWith(lv))||entries.find(([t])=>t.toLowerCase().includes(lv));id=h?.[1]}if(id)goTo(id)}
+q.addEventListener("change",search);
+q.addEventListener("keydown",e=>{if(e.key==="Enter")search()});
+document.getElementById("kinds").addEventListener("change",e=>{const k=e.target.dataset.k;if(!k)return;e.target.checked?on.add(k):on.delete(k);paint();refresh()});
+const ro = new ResizeObserver(()=>{W=box.clientWidth;H=box.clientHeight;svg.attr("viewBox",[0,0,W,H]);sim.force("x").x(d=>ctxX(d.ctx));sim.alpha(.3).restart()});
+ro.observe(box);
+build();
+
+}
+</script>
+</body>
+</html>
