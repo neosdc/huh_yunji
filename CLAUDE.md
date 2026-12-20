@@ -25,7 +25,8 @@
   손으로 그린 개념도(예: `docs/architecture.html`)가 있으면 그것과 별개로 둔다.
 - 관계도는 `python3 tools/file-graph/build.py`로 만든다. 저장소마다 다른 내용(대상 파일, 실행 맥락,
   손으로 정리한 연결, 발견한 문제)은 `tools/file-graph/config.py`에 두고, 연결이 바뀌면 이 파일을 함께 고친 뒤
-  다시 실행한다. 공통 도구(`build.py`, `ana.py`, `viewer.html`)는 jujaso 저장소의 `tools/file-graph/`가 원본이다.
+  다시 실행한다. 공통 도구(`build.py`, `ana.py`, `viewer.html`)는 이 템플릿의 `tools/file-graph/`가 원본이고,
+  새 저장소에서는 `config.example.py`를 `config.py`로 복사해 고쳐 쓴다.
 - 관계도는 소스 코드를 분석해 만들며, 파일 사이의 실제 연결을 종류별로 나눠 보여 준다.
   - 로드: `import`, `require`, `<script>`, 설정 파일(manifest 등)에서 불러오는 관계
   - 공유: 전역 객체, export한 모듈, 공용 상수를 함께 쓰는 관계
