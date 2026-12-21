@@ -86,10 +86,20 @@ label.chip input{accent-color:var(--red);width:16px;height:16px;margin:0}
   <p class="hint" id="method"></p>
 </section>
 
+<script id="data" type="application/json">__DATA__</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
 <script>
-{
-const D = __DATA__;
+main: {
+const D = (() => { try { return JSON.parse(document.getElementById("data").textContent); } catch { return null; } })();
+if (!D) {
+  // This is the template that build.py fills in; opened directly, it has no data.
+  document.title = "틀 파일";
+  document.body.innerHTML = '<div style="max-width:640px;margin:15vh auto;padding:24px;border:1px solid #f0c24a;border-radius:8px;background:#16191c;line-height:1.7">'
+    + '<h1 style="font-size:22px;margin:0 0 10px">이 파일은 화면 틀입니다</h1>'
+    + '<p style="margin:0">데이터가 들어 있지 않아 그래프를 그릴 수 없습니다. <code>build.py</code>가 이 틀에 데이터를 채워 만든 '
+    + '<code>docs/file-graph.html</code>을 여세요.</p></div>';
+  break main;
+}
 const G = {nodes:D.nodes, edges:D.edges};
 const CTXC = Object.fromEntries(D.contexts.map(c=>[c.id,c.color]));
 const KIND = {load:"로드",shared:"공유",message:"메시지",storage:"저장소"};
